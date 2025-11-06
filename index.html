@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Smarttv token project </title><meta name="title" content="Smarttv token project "><meta name="description" content="View all serving "><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
+  "imports": {}
+}</script></head><body>
+
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Token Display</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-database-compat.js"></script>
+    
+    <!-- Custom Styles -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap');
+        
+        html, body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #030712; /* gray-950 */
+            color: #f9fafb; /* gray-50 */
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+        .digital-font { 
+            font-family: 'Orbitron', sans-serif; 
+        }
+        
+        .highlight-update {
+            animation: flash 1.2s ease-out;
+        }
+        
+        @keyframes flash {
+            0% { background-color: rgba(79, 70, 229, 0.3); } /* indigo-600 with opacity */
+            100% { background-color: transparent; }
+        }
+
+        .light {
+            width: 1.5rem; /* 24px - smaller for footer */
+            height: 1.5rem; /* 24px - smaller for footer */
+            border-radius: 50%;
+            background-color: #374151; /* gray-700 */
+            transition: all 0.3s ease;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5) inset;
+        }
+        .light.red { background-color: #ef4444; box-shadow: 0 0 15px #ef4444; }
+        .light.yellow { background-color: #f59e0b; box-shadow: 0 0 15px #f59e0b; }
+        .light.green { background-color: #22c55e; box-shadow: 0 0 15px #22c55e; }
+
+        .footer-list li {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes marquee {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+        .animate-marquee {
+            animation: marquee 40s linear infinite;
+        }
+        .marquee-item {
+            margin: 0 1.5rem;
+            display: inline-block;
+        }
+    </style>
+
+
+
+    <!-- News Ticker / Marquee -->
+    <header id="marquee-container" class="w-full bg-gray-900 py-3 overflow-hidden whitespace-nowrap border-b-2 border-indigo-500/30 text-lg">
+        <div id="marquee-text" class="inline-block">
+            <!-- Customer data will be injected here by JavaScript -->
+        </div>
+    </header>
+
+    <!-- Main Display Area (Top Section) -->
+    <main class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+        <div id="serving-display" class="w-full rounded-lg transition-opacity duration-500">
+            <h1 class="text-[clamp(2rem,6vh,4rem)] font-bold uppercase tracking-widest text-indigo-400">Now Serving</h1>
+            <p id="serving-token" class="digital-font text-[clamp(8rem,30vh,20rem)] font-black my-4 text-white leading-none">-</p>
+            <p id="serving-name" class="text-[clamp(2rem,7vh,5rem)] font-bold text-gray-300">-</p>
+        </div>
+        
+        <div id="no-serving-message" class="hidden text-center text-[clamp(2rem,6vh,4rem)] text-gray-500">
+            <p>Waiting for the next customer...</p>
+        </div>
+    </main>
+    
+    <!-- Footer Area (Bottom Section) -->
+    <footer class="w-full bg-gray-900/50 p-6 border-t border-gray-800 grid grid-cols-1 md:grid-cols-2 gap-8">
+        <!-- Next Up Section -->
+        <div>
+            <h2 class="text-2xl font-bold text-yellow-400 border-b-2 border-yellow-400/50 pb-2 mb-4">Next Up</h2>
+            <!-- Traffic Light ETA for Next Customer -->
+            <div id="traffic-light-container" class="hidden flex items-center gap-4 p-3 mb-4 bg-gray-800 rounded-lg">
+                <p class="text-sm font-semibold uppercase tracking-wider text-gray-300">Next ETA</p>
+                <div class="flex-1 flex justify-center items-center space-x-3">
+                    <div id="light-red" class="light"></div>
+                    <div id="light-yellow" class="light"></div>
+                    <div id="light-green" class="light"></div>
+                </div>
+                <div class="text-right">
+                    <p id="eta-display" class="text-3xl digital-font tracking-widest text-white"></p>
+                    <p id="eta-status-text" class="text-xs font-semibold uppercase tracking-wider text-gray-300"></p>
+                </div>
+            </div>
+            <ul id="next-up-list" class="footer-list space-y-2 max-h-48 overflow-y-auto">
+                <!-- Waiting customers will be injected here -->
+            </ul>
+        </div>
+        <!-- Recently Called Section -->
+        <div>
+            <h2 class="text-2xl font-bold text-green-400 border-b-2 border-green-400/50 pb-2 mb-4">Recently Called</h2>
+            <ul id="recent-list" class="footer-list space-y-2 opacity-70 max-h-48 overflow-y-auto">
+                <!-- Recently called customers will be injected here -->
+            </ul>
+        </div>
+    </footer>
+
+    <!-- Mute/Unmute Button -->
+    <button id="mute-btn" class="fixed bottom-4 right-4 bg-white p-3 rounded-full shadow-lg z-50 hover:bg-gray-200 transition-colors">
+        <svg id="unmuted-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+        </svg>
+        <svg id="muted-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-700 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l-4-4m0 4l4-4"></path>
+        </svg>
+    </button>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyC0_DQIiyaVQllFH4pxH1Dm3r2kFXXoOgc",
+            authDomain: "navrosetailorapp.firebaseapp.com",
+            databaseURL: "https://navrosetailorapp-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "navrosetailorapp"
+        };
+        
+        let db;
+        let lastServedToken = null;
+        let lastAnnouncedNextCustomerKey = null;
+        let countdownInterval = null;
+        let isMuted = false;
+        let serverTimeOffset = 0;
+
+        const translations = {
+            'en-IN': {
+                announceTurn: (token, name) => `Token number ${token}, ${name}, please proceed to the counter.`,
+                announceNextTurn: (token, name) => `Token number ${token}, ${name}, your turn is next. Please be ready.`
+            },
+            'hi-IN': {
+                announceTurn: (token, name) => `टोकन नंबर ${token}, ${name}, कृपया काउंटर पर जाएं।`,
+                announceNextTurn: (token, name) => `टोकन नंबर ${token}, ${name}, आपकी अगली बारी है। कृपया तैयार रहें।`
+            },
+            'pa-IN': {
+                announceTurn: (token, name) => `ਟੋਕਨ ਨੰਬਰ ${token}, ${name}, ਕਿਰਪਾ ਕਰਕੇ ਕਾਊਂਟਰ 'ਤੇ ਜਾਓ।`,
+                announceNextTurn: (token, name) => `ਟੋਕਨ ਨੰਬਰ ${token}, ${name}, ਤੁਹਾਡੀ ਅਗਲੀ ਵਾਰੀ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਤਿਆਰ ਰਹੋ।`
+            }
+        };
+
+        // --- UI Element References ---
+        const servingDisplay = document.getElementById('serving-display');
+        const noServingMessage = document.getElementById('no-serving-message');
+        const servingTokenEl = document.getElementById('serving-token');
+        const servingNameEl = document.getElementById('serving-name');
+        const trafficLightContainer = document.getElementById('traffic-light-container');
+        const nextUpList = document.getElementById('next-up-list');
+        const recentList = document.getElementById('recent-list');
+        const muteBtn = document.getElementById('mute-btn');
+        const unmutedIcon = document.getElementById('unmuted-icon');
+        const mutedIcon = document.getElementById('muted-icon');
+        const marqueeTextEl = document.getElementById('marquee-text');
+
+        function getTodayDateString() { 
+            return new Date().toISOString().slice(0, 10); 
+        }
+
+        function speak(translationKey, ...args) {
+            if (isMuted || !('speechSynthesis' in window)) return;
+            speechSynthesis.cancel();
+
+            const languages = ['hi-IN', 'pa-IN', 'en-IN'];
+
+            languages.forEach(lang => {
+                const template = translations[lang]?.[translationKey];
+                let textToSpeak;
+                if (typeof template === 'function') {
+                    textToSpeak = template(...args);
+                } else {
+                    textToSpeak = template || translationKey;
+                }
+
+                if (textToSpeak) {
+                    const utterance = new SpeechSynthesisUtterance(textToSpeak);
+                    utterance.lang = lang;
+                    const voices = speechSynthesis.getVoices();
+                    const nativeVoice = voices.find(voice => voice.lang === lang) || voices.find(voice => voice.lang.startsWith(lang.split('-')[0]));
+                    if (nativeVoice) {
+                        utterance.voice = nativeVoice;
+                    }
+                    utterance.rate = 0.9;
+                    utterance.pitch = 1;
+                    speechSynthesis.speak(utterance);
+                }
+            });
+        }
+
+        function animateUpdate(element) {
+            element.classList.remove('highlight-update');
+            void element.offsetWidth; 
+            element.classList.add('highlight-update');
+        }
+
+        function updateCountdown(eta) {
+            if (countdownInterval) clearInterval(countdownInterval);
+            
+            const etaDisplay = document.getElementById('eta-display');
+            const etaStatusText = document.getElementById('eta-status-text');
+            const lightRed = document.getElementById('light-red');
+            const lightYellow = document.getElementById('light-yellow');
+            const lightGreen = document.getElementById('light-green');
+
+            if (!eta) {
+                trafficLightContainer.classList.add('hidden');
+                return;
+            }
+            trafficLightContainer.classList.remove('hidden');
+
+            const update = () => {
+                if (!etaDisplay || !etaStatusText || !lightRed || !lightYellow || !lightGreen) return;
+                const distance = eta - (new Date().getTime() + serverTimeOffset);
+                lightRed.classList.remove('red');
+                lightYellow.classList.remove('yellow');
+                lightGreen.classList.remove('green');
+
+                if (distance < 0) {
+                    clearInterval(countdownInterval);
+                    etaDisplay.textContent = 'SOON';
+                    etaStatusText.textContent = 'YOUR TURN IS NEXT';
+                    lightGreen.classList.add('green');
+                    return;
+                }
+                const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                etaDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                
+                if (minutes > 5) {
+                    etaStatusText.textContent = 'PLEASE WAIT';
+                    lightRed.classList.add('red');
+                } else if (minutes >= 1) {
+                    etaStatusText.textContent = 'GETTING CLOSER';
+                    lightYellow.classList.add('yellow');
+                } else {
+                    etaStatusText.textContent = 'YOUR TURN IS NEXT';
+                    lightGreen.classList.add('green');
+                }
+            };
+            update();
+            countdownInterval = setInterval(update, 1000);
+        }
+
+        function renderNowServing(customer) {
+            if (customer) {
+                servingDisplay.classList.remove('hidden');
+                noServingMessage.classList.add('hidden');
+                
+                const newToken = customer.tokenNumber.toString();
+                servingTokenEl.textContent = newToken;
+                servingNameEl.textContent = customer.customerName;
+                
+                if (lastServedToken !== newToken) {
+                    lastServedToken = newToken;
+                    lastAnnouncedNextCustomerKey = null; // Reset announcement flag for the *next* customer
+                    animateUpdate(servingDisplay);
+                    speak('announceTurn', customer.tokenNumber, customer.customerName);
+                }
+            } else {
+                servingDisplay.classList.add('hidden');
+                noServingMessage.classList.remove('hidden');
+                servingTokenEl.textContent = "-";
+                servingNameEl.textContent = "-";
+                lastServedToken = null;
+            }
+        }
+        
+        function renderSidebar(waiting, recent) {
+            nextUpList.innerHTML = '';
+            recentList.innerHTML = '';
+
+            waiting.forEach(c => {
+                const li = document.createElement('li');
+                li.className = 'footer-list flex items-baseline justify-between p-2 bg-gray-800 rounded-md';
+                li.innerHTML = `
+                    <div class="flex items-baseline gap-3">
+                        <span class="digital-font text-3xl font-bold text-white w-14 text-center">${c.tokenNumber}</span>
+                        <span class="text-xl text-gray-300">${c.customerName}</span>
+                    </div>
+                    ${c.priority === 'high' ? '<span class="text-xs font-bold text-red-400">(PRIORITY)</span>' : ''}
+                `;
+                nextUpList.appendChild(li);
+            });
+            if (waiting.length === 0 && trafficLightContainer.classList.contains('hidden')) {
+                 nextUpList.innerHTML = `<p class="text-gray-500 text-center text-base">No customers are waiting.</p>`;
+            }
+
+            recent.forEach(c => {
+                const li = document.createElement('li');
+                li.className = 'footer-list flex items-baseline justify-between p-2 bg-gray-800/50 rounded-md';
+                 li.innerHTML = `
+                    <div class="flex items-baseline gap-3">
+                        <span class="digital-font text-2xl font-bold text-white w-14 text-center">${c.tokenNumber}</span>
+                        <span class="text-lg text-gray-400">${c.customerName}</span>
+                    </div>
+                    <span class="text-xs font-semibold text-gray-500">${c.status}</span>
+                `;
+                recentList.appendChild(li);
+            });
+        }
+
+        function updateMarquee(allCustomers) {
+            if (!marqueeTextEl) return;
+
+            const sortedForMarquee = allCustomers
+                .filter(c => ['Serving', 'Waiting', 'Missed'].includes(c.status))
+                .sort((a, b) => {
+                    const statusOrder = { 'Serving': 1, 'Missed': 2, 'Waiting': 3 };
+                    const orderA = statusOrder[a.status] || 99;
+                    const orderB = statusOrder[b.status] || 99;
+                    if (orderA !== orderB) return orderA - orderB;
+                    return a.tokenNumber - b.tokenNumber;
+                });
+
+            if (sortedForMarquee.length === 0) {
+                marqueeTextEl.innerHTML = '<span class="marquee-item text-gray-400">No active customers in the queue.</span>';
+                marqueeTextEl.classList.remove('animate-marquee');
+                return;
+            }
+
+            const marqueeItems = sortedForMarquee.map(customer => {
+                let statusClass = '';
+                let statusText = '';
+                switch(customer.status) {
+                    case 'Missed':
+                        statusClass = 'text-red-400 font-bold';
+                        statusText = 'MISSED: ';
+                        break;
+                    case 'Serving':
+                        statusClass = 'text-indigo-400 font-bold';
+                        statusText = 'SERVING: ';
+                        break;
+                    default: // Waiting
+                        statusClass = 'text-gray-300';
+                        statusText = '';
+                        break;
+                }
+                return `<span class="marquee-item ${statusClass}">
+                            ${statusText}Token: <strong>${customer.tokenNumber}</strong> &bull; ${customer.customerName} &bull; ${customer.mobileNumber}
+                        </span>`;
+            }).join('★★★');
+
+            marqueeTextEl.innerHTML = marqueeItems;
+
+            setTimeout(() => {
+                const contentWidth = marqueeTextEl.scrollWidth;
+                const containerWidth = marqueeTextEl.parentElement.offsetWidth;
+                if (contentWidth > containerWidth) {
+                    marqueeTextEl.style.paddingLeft = '100%';
+                    marqueeTextEl.parentElement.style.textAlign = 'left';
+                    const duration = contentWidth / 80; // Speed: 80 pixels per second
+                    marqueeTextEl.style.animationDuration = `${duration}s`;
+                    marqueeTextEl.classList.add('animate-marquee');
+                } else {
+                    marqueeTextEl.classList.remove('animate-marquee');
+                    marqueeTextEl.style.animationDuration = '';
+                    marqueeTextEl.style.paddingLeft = '0';
+                    marqueeTextEl.parentElement.style.textAlign = 'center';
+                }
+            }, 100);
+        }
+        
+        function processQueueData(snapshot) {
+            const data = snapshot.val() || {};
+            const queueData = Object.keys(data).map(key => ({ key, ...data[key] }));
+
+            // Update Marquee
+            updateMarquee(queueData);
+
+            // --- Currently Serving ---
+            const servingCustomer = queueData.find(c => c.status === 'Serving');
+            renderNowServing(servingCustomer);
+            
+            // --- Next Up & Traffic Light ---
+            const waitingCustomers = queueData
+                .filter(c => c.status === 'Waiting')
+                .sort((a, b) => {
+                    if (a.priority === 'high' && b.priority !== 'high') return -1;
+                    if (b.priority === 'high' && a.priority !== 'high') return 1;
+                    return a.tokenNumber - b.tokenNumber;
+                });
+            
+            const nextCustomer = waitingCustomers[0];
+            updateCountdown(nextCustomer?.eta);
+
+            // Announce next customer if ETA is within 1 minute
+            if (nextCustomer && nextCustomer.eta) {
+                const remainingTime = nextCustomer.eta - (new Date().getTime() + serverTimeOffset);
+                // Check if remaining time is less than 1 minute (60000ms) but greater than 0,
+                // and if this specific customer hasn't been announced as "next" yet.
+                if (remainingTime > 0 && remainingTime <= 60000 && lastAnnouncedNextCustomerKey !== nextCustomer.key) {
+                    speak('announceNextTurn', nextCustomer.tokenNumber, nextCustomer.customerName);
+                    lastAnnouncedNextCustomerKey = nextCustomer.key; // Set flag to prevent re-announcement
+                }
+            }
+
+            // --- Recently Called (Completed/Missed) ---
+            const recentCustomers = queueData
+                .filter(c => ['Completed', 'Missed'].includes(c.status))
+                .sort((a, b) => (b.servingTimestamp || 0) - (a.servingTimestamp || 0))
+                .slice(0, 5); // Limit to the last 5
+
+            // --- Render Footer ---
+            renderSidebar(waitingCustomers.slice(0, 10), recentCustomers); // Limit waiting list display
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(firebaseConfig);
+                }
+                db = firebase.database();
+                
+                // Set up server time sync
+                db.ref('.info/serverTimeOffset').on('value', (snap) => {
+                    serverTimeOffset = snap.val() || 0;
+                });
+
+                // Pre-load voices for speech synthesis
+                speechSynthesis.getVoices();
+                if (speechSynthesis.onvoiceschanged !== undefined) {
+                    speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+                }
+
+                // Mute button event listener
+                muteBtn.addEventListener('click', () => {
+                    isMuted = !isMuted;
+                    unmutedIcon.classList.toggle('hidden', isMuted);
+                    mutedIcon.classList.toggle('hidden', !isMuted);
+                    if (isMuted) speechSynthesis.cancel();
+                });
+
+                // Main Firebase listener
+                const today = getTodayDateString();
+                const queueRef = db.ref(`queues/${today}`);
+                
+                queueRef.on('value', processQueueData, (error) => {
+                    console.error("Firebase read failed: " + error.code);
+                    document.body.innerHTML = `<div class="p-8 text-center text-red-500"><h1>Error</h1><p>Could not connect to the database.</p></div>`;
+                });
+            } catch (e) {
+                console.error("Initialization failed:", e);
+                document.body.innerHTML = `<div class="p-8 text-center text-red-500"><h1>Error</h1><p>The application could not be initialized.</p></div>`;
+            }
+        });
+    </script>
+
+<script src="./script.js"></script></body></html>
